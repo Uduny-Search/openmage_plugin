@@ -1,0 +1,203 @@
+<?php
+/**
+ * Adminhtml Debug Logs Viewer (OpenMage, vanilla JS / no jQuery required)
+ *
+ * @var UnusualDope_Uduny_Block_Adminhtml_Debug $this
+ */
+
+$logFiles = $this->getLogFiles();
+$isDebugEnabled = $this->isDebugModeEnabled();
+$logDirectory = $this->getLogDirectory();
+?>
+<div class="content-header">
+    <table cellspacing="0">
+        <tr>
+            <td><h3 class="icon-head"><?php echo $this->escapeHtml($this->__('Uduny Debug Logs')); ?></h3></td>
+            <td class="form-buttons">
+                <button type="button" class="scalable" id="uduny-refresh-btn">
+                    <span><?php echo $this->escapeHtml($this->__('Refresh')); ?></span>
+                </button>
+                <button type="button" class="scalable delete" id="uduny-clear-btn" <?php echo empty($logFiles) ? 'disabled="disabled"' : ''; ?>>
+                    <span><?php echo $this->escapeHtml($this->__('Clear All Logs')); ?></span>
+                </button>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div id="uduny-debug-container">
+    <?php if (!$isDebugEnabled): ?>
+        <ul class="messages"><li class="notice-msg"><ul><li>
+            <span><?php echo $this->escapeHtml($this->__('Debug mode is currently disabled. Enable it in System → Configuration → UnusualDope → Uduny Settings → Debug Mode to start logging.')); ?></span>
+        </li></ul></li></ul>
+    <?php else: ?>
+        <ul class="messages"><li class="success-msg"><ul><li>
+            <span><?php echo $this->escapeHtml($this->__('Debug mode is enabled. Logs are being written to: %s', $logDirectory)); ?></span>
+        </li></ul></li></ul>
+    <?php endif; ?>
+
+    <div class="grid" style="margin-top: 15px;">
+        <div class="hor-scroll">
+            <table cellspacing="0" class="data" id="uduny-log-table">
+                <thead>
+                    <tr class="headings">
+                        <th><?php echo $this->escapeHtml($this->__('Filename')); ?> (<span id="uduny-file-count"><?php echo count($logFiles); ?></span>)</th>
+                        <th><?php echo $this->escapeHtml($this->__('Size')); ?></th>
+                        <th><?php echo $this->escapeHtml($this->__('Last Modified')); ?></th>
+                        <th class="last"><?php echo $this->escapeHtml($this->__('Actions')); ?></th>
+                    </tr>
+                </thead>
+                <tbody id="uduny-log-list">
+                    <?php if (empty($logFiles)): ?>
+                        <tr class="uduny-empty-row">
+                            <td colspan="4" class="empty-text a-center"><?php echo $this->escapeHtml($this->__('No log files found.')); ?></td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($logFiles as $file): ?>
+                            <tr data-filename="<?php echo $this->escapeHtml($file['filename']); ?>">
+                                <td><?php echo $this->escapeHtml($file['filename']); ?></td>
+                                <td><?php echo $this->escapeHtml($file['size']); ?></td>
+                                <td><?php echo $this->escapeHtml($file['modified']); ?></td>
+                                <td class="last">
+                                    <button type="button" class="scalable uduny-view-btn" data-filename="<?php echo $this->escapeHtml($file['filename']); ?>">
+                                        <span><?php echo $this->escapeHtml($this->__('View')); ?></span>
+                                    </button>
+                                    <button type="button" class="scalable delete uduny-delete-btn" data-filename="<?php echo $this->escapeHtml($file['filename']); ?>">
+                                        <span><?php echo $this->escapeHtml($this->__('Delete')); ?></span>
+                                    </button>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="uduny-log-viewer" style="display: none; margin-top: 20px; border: 1px solid #ccc;">
+        <div style="padding: 8px 12px; background: #eee; border-bottom: 1px solid #ccc; display: flex; justify-content: space-between; align-items: center;">
+            <strong><?php echo $this->escapeHtml($this->__('Log Contents:')); ?> <span id="uduny-current-file"></span></strong>
+            <button type="button" class="scalable" id="uduny-close-viewer"><span><?php echo $this->escapeHtml($this->__('Close')); ?></span></button>
+        </div>
+        <div style="padding: 12px; background: #1a1a1a; max-height: 500px; overflow: auto;">
+            <pre id="uduny-log-contents" style="color: #00ff00; font-family: monospace; font-size: 12px; margin: 0; white-space: pre-wrap;"></pre>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+(function () {
+    var urls = {
+        refresh: '<?php echo $this->jsQuoteEscape($this->getRefreshUrl()); ?>',
+        view: '<?php echo $this->jsQuoteEscape($this->getViewUrl()); ?>',
+        del: '<?php echo $this->jsQuoteEscape($this->getDeleteUrl()); ?>',
+        clear: '<?php echo $this->jsQuoteEscape($this->getClearUrl()); ?>'
+    };
+
+    var tbody = document.getElementById('uduny-log-list');
+    var countEl = document.getElementById('uduny-file-count');
+    var clearBtn = document.getElementById('uduny-clear-btn');
+    var viewerEl = document.getElementById('uduny-log-viewer');
+    var fileLabel = document.getElementById('uduny-current-file');
+    var preEl = document.getElementById('uduny-log-contents');
+
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateTable(files) {
+        if (!files || files.length === 0) {
+            tbody.innerHTML = '<tr class="uduny-empty-row"><td colspan="4" class="empty-text a-center"><?php echo $this->jsQuoteEscape($this->__('No log files found.')); ?></td></tr>';
+            countEl.textContent = '0';
+            clearBtn.disabled = true;
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < files.length; i++) {
+            var fn = escapeHtml(files[i].filename);
+            html += '<tr data-filename="' + fn + '">' +
+                '<td>' + fn + '</td>' +
+                '<td>' + escapeHtml(files[i].size) + '</td>' +
+                '<td>' + escapeHtml(files[i].modified) + '</td>' +
+                '<td class="last">' +
+                '<button type="button" class="scalable uduny-view-btn" data-filename="' + fn + '"><span><?php echo $this->jsQuoteEscape($this->__('View')); ?></span></button> ' +
+                '<button type="button" class="scalable delete uduny-delete-btn" data-filename="' + fn + '"><span><?php echo $this->jsQuoteEscape($this->__('Delete')); ?></span></button>' +
+                '</td></tr>';
+        }
+        tbody.innerHTML = html;
+        countEl.textContent = String(files.length);
+        clearBtn.disabled = false;
+    }
+
+    function postForm(url, params, cb) {
+        var body = [];
+        params.form_key = window.FORM_KEY || '';
+        for (var k in params) {
+            if (Object.prototype.hasOwnProperty.call(params, k)) {
+                body.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+            }
+        }
+        fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body.join('&')
+        }).then(function (r) { return r.json(); }).then(cb).catch(function () {
+            alert('<?php echo $this->jsQuoteEscape($this->__('Request failed.')); ?>');
+        });
+    }
+
+    function refreshList() {
+        fetch(urls.refresh + '?isAjax=true', { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) { if (res && res.success) { updateTable(res.files); } })
+            .catch(function () { alert('<?php echo $this->jsQuoteEscape($this->__('Error refreshing log files')); ?>'); });
+    }
+
+    document.getElementById('uduny-refresh-btn').onclick = refreshList;
+    document.getElementById('uduny-close-viewer').onclick = function () { viewerEl.style.display = 'none'; };
+
+    clearBtn.onclick = function () {
+        if (!confirm('<?php echo $this->jsQuoteEscape($this->__('Are you sure you want to delete ALL log files?')); ?>')) { return; }
+        postForm(urls.clear, { isAjax: 'true' }, function (res) {
+            if (res && res.success) {
+                updateTable([]);
+                viewerEl.style.display = 'none';
+                alert(res.message);
+            }
+        });
+    };
+
+    tbody.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('button') : e.target;
+        if (!btn) { return; }
+        var fn = btn.getAttribute('data-filename');
+        if (!fn) { return; }
+
+        if (btn.classList.contains('uduny-view-btn')) {
+            fetch(urls.view + '?filename=' + encodeURIComponent(fn) + '&isAjax=true', { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.success) {
+                        fileLabel.textContent = res.filename;
+                        preEl.textContent = res.contents;
+                        viewerEl.style.display = '';
+                        preEl.parentNode.scrollTop = preEl.parentNode.scrollHeight;
+                    } else if (res && res.message) {
+                        alert(res.message);
+                    }
+                });
+        } else if (btn.classList.contains('uduny-delete-btn')) {
+            if (!confirm('<?php echo $this->jsQuoteEscape($this->__('Are you sure you want to delete this log file?')); ?>')) { return; }
+            postForm(urls.del, { filename: fn, isAjax: 'true' }, function (res) {
+                if (res && res.success) {
+                    if (fileLabel.textContent === fn) { viewerEl.style.display = 'none'; }
+                    refreshList();
+                } else if (res && res.message) {
+                    alert(res.message);
+                }
+            });
+        }
+    });
+})();
+</script>

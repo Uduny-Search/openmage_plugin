@@ -1,0 +1,180 @@
+<?xml version="1.0"?>
+<config>
+    <tabs>
+        <unusualdope translate="label" module="uduny">
+            <label>UnusualDope</label>
+            <sort_order>999</sort_order>
+        </unusualdope>
+    </tabs>
+
+    <sections>
+        <uduny translate="label" module="uduny">
+            <label>Uduny Settings</label>
+            <tab>unusualdope</tab>
+            <frontend_type>text</frontend_type>
+            <sort_order>10</sort_order>
+            <show_in_default>1</show_in_default>
+            <show_in_website>1</show_in_website>
+            <show_in_store>1</show_in_store>
+            <groups>
+                <general translate="label" module="uduny">
+                    <label>General Settings</label>
+                    <frontend_type>text</frontend_type>
+                    <sort_order>10</sort_order>
+                    <show_in_default>1</show_in_default>
+                    <show_in_website>1</show_in_website>
+                    <show_in_store>1</show_in_store>
+                    <fields>
+                        <enabled translate="label comment">
+                            <label>Enable Module</label>
+                            <comment>Enable or disable the Uduny integration</comment>
+                            <frontend_type>select</frontend_type>
+                            <source_model>adminhtml/system_config_source_yesno</source_model>
+                            <sort_order>10</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </enabled>
+                        <master_token translate="label comment">
+                            <label>Master Token</label>
+                            <comment>Authentication token for Uduny server. Keep this secret!</comment>
+                            <frontend_type>text</frontend_type>
+                            <sort_order>20</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>0</show_in_website>
+                            <show_in_store>0</show_in_store>
+                        </master_token>
+                        <server_whitelist translate="label comment">
+                            <label>Server Whitelist</label>
+                            <comment><![CDATA[IP addresses allowed to access the export endpoint.<br/>One IP per line. Leave empty to disable whitelist (allow all).]]></comment>
+                            <frontend_type>textarea</frontend_type>
+                            <sort_order>30</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>0</show_in_website>
+                            <show_in_store>0</show_in_store>
+                        </server_whitelist>
+                        <production_mode translate="label comment">
+                            <label>Production Mode</label>
+                            <comment>When enabled, the search script runs on all pages. When disabled, only works with ?uduny_test=1 parameter.</comment>
+                            <frontend_type>select</frontend_type>
+                            <source_model>adminhtml/system_config_source_yesno</source_model>
+                            <sort_order>40</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </production_mode>
+                        <debug_mode translate="label comment">
+                            <label>Debug Mode</label>
+                            <comment>Enable logging for troubleshooting. Logs are stored in var/log/uduny/</comment>
+                            <frontend_type>select</frontend_type>
+                            <source_model>adminhtml/system_config_source_yesno</source_model>
+                            <sort_order>50</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>0</show_in_website>
+                            <show_in_store>0</show_in_store>
+                        </debug_mode>
+                    </fields>
+                </general>
+
+                <frontend translate="label" module="uduny">
+                    <label>Frontend Settings</label>
+                    <frontend_type>text</frontend_type>
+                    <sort_order>20</sort_order>
+                    <show_in_default>1</show_in_default>
+                    <show_in_website>1</show_in_website>
+                    <show_in_store>1</show_in_store>
+                    <fields>
+                        <script_url translate="label comment">
+                            <label>Script URL</label>
+                            <comment>Full URL of UdSearch JS file to embed (e.g. https://search.yourstore.com/js/search.js)</comment>
+                            <frontend_type>text</frontend_type>
+                            <validate>validate-url</validate>
+                            <sort_order>10</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </script_url>
+                        <search_url translate="label comment">
+                            <label>UdSearch Base URL</label>
+                            <comment>Optional base URL for window.UdunySearch.url (e.g. https://search.yourstore.com). Leave empty to auto-derive from Script URL.</comment>
+                            <frontend_type>text</frontend_type>
+                            <validate>validate-url</validate>
+                            <sort_order>12</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </search_url>
+                        <trigger_clicked translate="label comment">
+                            <label>Click Trigger Selectors</label>
+                            <comment>Optional comma-separated CSS selectors that open search on click (e.g. #search-button, .search-button)</comment>
+                            <frontend_type>text</frontend_type>
+                            <sort_order>14</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </trigger_clicked>
+                        <trigger_typing translate="label comment">
+                            <label>Typing Trigger Selectors</label>
+                            <comment>Comma-separated CSS selectors that open search on typing (default: #search)</comment>
+                            <frontend_type>text</frontend_type>
+                            <sort_order>16</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </trigger_typing>
+                        <image_width translate="label comment">
+                            <label>Export Image Width</label>
+                            <comment>Width of product images sent to Uduny (in pixels)</comment>
+                            <frontend_type>text</frontend_type>
+                            <validate>validate-digits</validate>
+                            <sort_order>20</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </image_width>
+                        <image_height translate="label comment">
+                            <label>Export Image Height</label>
+                            <comment>Height of product images sent to Uduny (in pixels)</comment>
+                            <frontend_type>text</frontend_type>
+                            <validate>validate-digits</validate>
+                            <sort_order>30</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </image_height>
+                    </fields>
+                </frontend>
+
+                <export translate="label" module="uduny">
+                    <label>Export &amp; Multi-Currency Settings</label>
+                    <frontend_type>text</frontend_type>
+                    <sort_order>30</sort_order>
+                    <show_in_default>1</show_in_default>
+                    <show_in_website>1</show_in_website>
+                    <show_in_store>1</show_in_store>
+                    <fields>
+                        <pricelist_mode translate="label comment">
+                            <label>Multi-Price / Multi-Currency Export</label>
+                            <comment><![CDATA[Auto-detect omits the <code>prices</code> array on single-currency/single-location stores and automatically includes it when multiple currencies or store views/websites are configured. Choose "Always" to emit a 1-element <code>prices</code> array even for a single currency/location.]]></comment>
+                            <frontend_type>select</frontend_type>
+                            <source_model>uduny/system_config_source_pricelistMode</source_model>
+                            <sort_order>10</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>1</show_in_website>
+                            <show_in_store>1</show_in_store>
+                        </pricelist_mode>
+                        <currency_location_map translate="label comment">
+                            <label>Currency to Location Overrides</label>
+                            <comment><![CDATA[Optional mapping for additional currencies on a single store view (one per line, e.g. <code>EUR=IT</code>, <code>USD=US</code>, <code>GBP=GB</code>). Leave empty to use store default country and standard ISO defaults.]]></comment>
+                            <frontend_type>textarea</frontend_type>
+                            <sort_order>20</sort_order>
+                            <show_in_default>1</show_in_default>
+                            <show_in_website>0</show_in_website>
+                            <show_in_store>0</show_in_store>
+                        </currency_location_map>
+                    </fields>
+                </export>
+            </groups>
+        </uduny>
+    </sections>
+</config>

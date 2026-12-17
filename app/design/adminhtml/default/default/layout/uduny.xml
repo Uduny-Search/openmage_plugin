@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<layout version="0.1.0">
+    <adminhtml_uduny_exportlist_index>
+        <reference name="content">
+            <block type="uduny/adminhtml_exportlist" name="uduny.exportlist.grid.container"/>
+        </reference>
+    </adminhtml_uduny_exportlist_index>
+
+    <adminhtml_uduny_exportlist_edit>
+        <reference name="content">
+            <block type="uduny/adminhtml_exportlist_edit" name="uduny.exportlist.edit"/>
+        </reference>
+    </adminhtml_uduny_exportlist_edit>
+
+    <adminhtml_uduny_debug_index>
+        <reference name="content">
+            <block type="uduny/adminhtml_debug" name="uduny.debug.logs" template="uduny/debug/index.phtml"/>
+        </reference>
+    </adminhtml_uduny_debug_index>
+</layout>

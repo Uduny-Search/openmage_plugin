@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<config>
+    <menu>
+        <uduny translate="title" module="uduny">
+            <title>Uduny</title>
+            <sort_order>75</sort_order>
+            <children>
+                <exportlist translate="title" module="uduny">
+                    <title>Export Lists</title>
+                    <sort_order>10</sort_order>
+                    <action>adminhtml/uduny_exportlist/index</action>
+                </exportlist>
+                <debug translate="title" module="uduny">
+                    <title>Debug Logs</title>
+                    <sort_order>20</sort_order>
+                    <action>adminhtml/uduny_debug/index</action>
+                </debug>
+                <config translate="title" module="uduny">
+                    <title>Configuration</title>
+                    <sort_order>30</sort_order>
+                    <action>adminhtml/system_config/edit/section/uduny</action>
+                </config>
+            </children>
+        </uduny>
+    </menu>
+
+    <acl>
+        <resources>
+            <admin>
+                <children>
+                    <uduny translate="title" module="uduny">
+                        <title>Uduny</title>
+                        <sort_order>75</sort_order>
+                        <children>
+                            <exportlist translate="title" module="uduny">
+                                <title>Manage Export Lists</title>
+                                <sort_order>10</sort_order>
+                            </exportlist>
+                            <debug translate="title" module="uduny">
+                                <title>Debug Logs</title>
+                                <sort_order>20</sort_order>
+                            </debug>
+                            <config translate="title" module="uduny">
+                                <title>Configuration</title>
+                                <sort_order>30</sort_order>
+                            </config>
+                        </children>
+                    </uduny>
+                    <system>
+                        <children>
+                            <config>
+                                <children>
+                                    <uduny translate="title" module="uduny">
+                                        <title>Uduny Settings</title>
+                                    </uduny>
+                                </children>
+                            </config>
+                        </children>
+                    </system>
+                </children>
+            </admin>
+        </resources>
+    </acl>
+</config>

@@ -1,0 +1,206 @@
+<?php
+/**
+ * Adminhtml Widget: Expandable, Searchable Category Tree with Checkboxes & Chips
+ *
+ * @var UnusualDope_Uduny_Block_Adminhtml_Exportlist_Edit_Renderer_CategoryTree $this
+ */
+
+$element = $this->getElement();
+$fieldId = $element->getHtmlId();
+$fieldName = $element->getName();
+$tree = $this->getCategoryTree();
+$selectedIds = $this->getSelectedIds();
+$widgetUid = 'uduny_cattree_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $fieldId);
+
+$renderNodes = function (array $nodes, int $depth = 0) use (&$renderNodes, $selectedIds, $fieldName): void {
+    if (empty($nodes)) {
+        return;
+    }
+    echo '<ul class="uduny-tree-list" data-depth="' . $depth . '"' . ($depth > 1 ? ' style="display:none;"' : '') . '>';
+    foreach ($nodes as $node) {
+        $id = (string) $node['value'];
+        $label = (string) $node['label'];
+        $children = isset($node['children']) && is_array($node['children']) ? $node['children'] : [];
+        $hasChildren = !empty($children);
+        $checked = in_array($id, $selectedIds, true);
+        $isActive = ($node['is_active'] ?? '1') === '1';
+
+        echo '<li class="uduny-tree-node" data-id="' . $this->escapeHtml($id) . '" data-label="' . $this->escapeHtml(strtolower($label)) . '">';
+        echo '<div class="uduny-tree-row">';
+        if ($hasChildren) {
+            $expanded = $depth <= 0;
+            echo '<button type="button" class="uduny-tree-toggle" data-expanded="' . ($expanded ? '1' : '0') . '">' . ($expanded ? '▾' : '▸') . '</button>';
+        } else {
+            echo '<span class="uduny-tree-spacer"></span>';
+        }
+        echo '<label class="uduny-tree-label">';
+        echo '<input type="checkbox" class="uduny-tree-cb" name="' . $this->escapeHtml($fieldName) . '[]" value="' . $this->escapeHtml($id) . '" data-title="' . $this->escapeHtml($label) . '"' . ($checked ? ' checked="checked"' : '') . ' /> ';
+        echo '<span>' . $this->escapeHtml($label) . '</span>';
+        if (!$isActive) {
+            echo ' <em class="uduny-muted">(' . $this->escapeHtml($this->__('disabled')) . ')</em>';
+        }
+        echo ' <span class="uduny-muted">#' . $this->escapeHtml($id) . '</span>';
+        echo '</label>';
+        echo '</div>';
+        if ($hasChildren) {
+            $renderNodes($children, $depth + 1);
+        }
+        echo '</li>';
+    }
+    echo '</ul>';
+};
+?>
+<tr>
+    <td class="label">
+        <label for="<?php echo $this->escapeHtml($fieldId); ?>_search">
+            <?php echo $this->escapeHtml($element->getLabel()); ?>
+        </label>
+    </td>
+    <td class="value">
+        <div class="uduny-picker" id="<?php echo $this->escapeHtml($widgetUid); ?>">
+            <div class="uduny-chips" data-role="chips"></div>
+            <div class="uduny-picker-controls">
+                <input type="text"
+                       id="<?php echo $this->escapeHtml($fieldId); ?>_search"
+                       class="input-text uduny-picker-search"
+                       placeholder="<?php echo $this->escapeHtml($this->__('Search categories...')); ?>"
+                       autocomplete="off" />
+                <button type="button" class="scalable" data-action="expand-all"><span><?php echo $this->escapeHtml($this->__('Expand All')); ?></span></button>
+                <button type="button" class="scalable" data-action="collapse-all"><span><?php echo $this->escapeHtml($this->__('Collapse All')); ?></span></button>
+                <button type="button" class="scalable" data-action="clear-all"><span><?php echo $this->escapeHtml($this->__('Clear')); ?></span></button>
+            </div>
+            <div class="uduny-picker-panel">
+                <?php if (empty($tree)): ?>
+                    <div class="uduny-empty"><?php echo $this->escapeHtml($this->__('No categories found.')); ?></div>
+                <?php else: ?>
+                    <?php $renderNodes($tree, 0); ?>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php if ($element->getNote()): ?>
+            <p class="note"><span><?php echo $this->escapeHtml($element->getNote()); ?></span></p>
+        <?php endif; ?>
+    </td>
+</tr>
+
+<style type="text/css">
+.uduny-picker { max-width: 520px; border: 1px solid #b6b6b6; background: #fff; border-radius: 2px; }
+.uduny-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-bottom: 1px solid #e3e3e3; min-height: 22px; background: #fafafa; }
+.uduny-chips:empty { display: none; }
+.uduny-chip { display: inline-flex; align-items: center; gap: 5px; background: #eef4fb; border: 1px solid #b7d0ec; color: #234; padding: 2px 7px; border-radius: 3px; font-size: 11px; }
+.uduny-chip button { border: 0; background: none; color: #555; cursor: pointer; font-weight: bold; padding: 0 2px; line-height: 1; }
+.uduny-picker-controls { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid #e3e3e3; background: #f5f5f5; align-items: center; }
+.uduny-picker-search { flex: 1; width: auto !important; padding: 3px 6px; }
+.uduny-picker-panel { max-height: 220px; overflow-y: auto; padding: 6px 8px; }
+.uduny-tree-list { list-style: none; margin: 0; padding-left: 18px; }
+.uduny-tree-list[data-depth="0"] { padding-left: 0; }
+.uduny-tree-row { display: flex; align-items: center; padding: 2px 0; }
+.uduny-tree-toggle { width: 18px; height: 18px; border: 0; background: none; cursor: pointer; font-size: 11px; color: #444; padding: 0; margin-right: 2px; }
+.uduny-tree-spacer { display: inline-block; width: 20px; }
+.uduny-tree-label { cursor: pointer; font-weight: normal !important; }
+.uduny-muted { color: #888; font-size: 11px; }
+.uduny-empty { color: #777; font-style: italic; padding: 8px 4px; }
+</style>
+
+<script type="text/javascript">
+(function () {
+    var root = document.getElementById('<?php echo $this->jsQuoteEscape($widgetUid); ?>');
+    if (!root) { return; }
+
+    var chipsEl = root.querySelector('[data-role="chips"]');
+    var searchEl = root.querySelector('.uduny-picker-search');
+
+    function renderChips() {
+        chipsEl.innerHTML = '';
+        var checked = root.querySelectorAll('.uduny-tree-cb:checked');
+        for (var i = 0; i < checked.length; i++) {
+            (function (cb) {
+                var chip = document.createElement('span');
+                chip.className = 'uduny-chip';
+                chip.appendChild(document.createTextNode(cb.getAttribute('data-title') + ' (#' + cb.value + ')'));
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.innerHTML = '&times;';
+                btn.onclick = function () {
+                    cb.checked = false;
+                    renderChips();
+                };
+                chip.appendChild(btn);
+                chipsEl.appendChild(chip);
+            })(checked[i]);
+        }
+    }
+
+    root.addEventListener('change', function (e) {
+        if (e.target && e.target.classList.contains('uduny-tree-cb')) {
+            renderChips();
+        }
+    });
+
+    root.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('button') : e.target;
+        if (!btn) { return; }
+
+        if (btn.classList.contains('uduny-tree-toggle')) {
+            var li = btn.parentNode.parentNode;
+            var childList = li.querySelector(':scope > .uduny-tree-list');
+            if (childList) {
+                var expanded = btn.getAttribute('data-expanded') === '1';
+                childList.style.display = expanded ? 'none' : '';
+                btn.setAttribute('data-expanded', expanded ? '0' : '1');
+                btn.textContent = expanded ? '▸' : '▾';
+            }
+            return;
+        }
+
+        var action = btn.getAttribute('data-action');
+        if (action === 'expand-all') {
+            var lists = root.querySelectorAll('.uduny-tree-list');
+            for (var i = 0; i < lists.length; i++) { lists[i].style.display = ''; }
+            var toggles = root.querySelectorAll('.uduny-tree-toggle');
+            for (var j = 0; j < toggles.length; j++) { toggles[j].setAttribute('data-expanded', '1'); toggles[j].textContent = '▾'; }
+        } else if (action === 'collapse-all') {
+            var subLists = root.querySelectorAll('.uduny-tree-list[data-depth]:not([data-depth="0"])');
+            for (var k = 0; k < subLists.length; k++) { subLists[k].style.display = 'none'; }
+            var toggles2 = root.querySelectorAll('.uduny-tree-toggle');
+            for (var m = 0; m < toggles2.length; m++) { toggles2[m].setAttribute('data-expanded', '0'); toggles2[m].textContent = '▸'; }
+        } else if (action === 'clear-all') {
+            var cbs = root.querySelectorAll('.uduny-tree-cb:checked');
+            for (var n = 0; n < cbs.length; n++) { cbs[n].checked = false; }
+            renderChips();
+        }
+    });
+
+    if (searchEl) {
+        searchEl.addEventListener('input', function () {
+            var q = (searchEl.value || '').trim().toLowerCase();
+            var nodes = root.querySelectorAll('.uduny-tree-node');
+            if (q === '') {
+                for (var i = 0; i < nodes.length; i++) { nodes[i].style.display = ''; }
+                return;
+            }
+            for (var j = 0; j < nodes.length; j++) {
+                nodes[j].style.display = 'none';
+            }
+            for (var k = 0; k < nodes.length; k++) {
+                var label = nodes[k].getAttribute('data-label') || '';
+                var id = nodes[k].getAttribute('data-id') || '';
+                if (label.indexOf(q) !== -1 || id.indexOf(q) !== -1) {
+                    var cur = nodes[k];
+                    while (cur && cur !== root) {
+                        if (cur.classList && cur.classList.contains('uduny-tree-node')) {
+                            cur.style.display = '';
+                        }
+                        if (cur.classList && cur.classList.contains('uduny-tree-list')) {
+                            cur.style.display = '';
+                        }
+                        cur = cur.parentNode;
+                    }
+                }
+            }
+        });
+    }
+
+    renderChips();
+})();
+</script>

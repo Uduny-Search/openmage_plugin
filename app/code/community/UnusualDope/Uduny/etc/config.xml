@@ -1,0 +1,147 @@
+<?xml version="1.0"?>
+<config>
+    <modules>
+        <UnusualDope_Uduny>
+            <version>1.2.0</version>
+        </UnusualDope_Uduny>
+    </modules>
+
+    <global>
+        <models>
+            <uduny>
+                <class>UnusualDope_Uduny_Model</class>
+                <resourceModel>uduny_resource</resourceModel>
+            </uduny>
+            <uduny_resource>
+                <class>UnusualDope_Uduny_Model_Resource</class>
+                <entities>
+                    <exportlist>
+                        <table>uduny_export_list</table>
+                    </exportlist>
+                    <sessiontracking>
+                        <table>uduny_session_tracking</table>
+                    </sessiontracking>
+                </entities>
+            </uduny_resource>
+        </models>
+
+        <resources>
+            <uduny_setup>
+                <setup>
+                    <module>UnusualDope_Uduny</module>
+                </setup>
+            </uduny_setup>
+        </resources>
+
+        <blocks>
+            <uduny>
+                <class>UnusualDope_Uduny_Block</class>
+            </uduny>
+        </blocks>
+
+        <helpers>
+            <uduny>
+                <class>UnusualDope_Uduny_Helper</class>
+            </uduny>
+        </helpers>
+
+        <events>
+            <controller_front_init_routers>
+                <observers>
+                    <uduny_custom_router>
+                        <type>singleton</type>
+                        <class>UnusualDope_Uduny_Controller_Router</class>
+                        <method>initControllerRouters</method>
+                    </uduny_custom_router>
+                </observers>
+            </controller_front_init_routers>
+        </events>
+    </global>
+
+    <frontend>
+        <routers>
+            <uduny>
+                <use>standard</use>
+                <args>
+                    <module>UnusualDope_Uduny</module>
+                    <frontName>uduny</frontName>
+                </args>
+            </uduny>
+        </routers>
+
+        <layout>
+            <updates>
+                <uduny>
+                    <file>uduny.xml</file>
+                </uduny>
+            </updates>
+        </layout>
+
+        <events>
+            <checkout_cart_add_product_complete>
+                <observers>
+                    <uduny_add_to_cart_tracking>
+                        <type>singleton</type>
+                        <class>uduny/observer</class>
+                        <method>onAddToCart</method>
+                    </uduny_add_to_cart_tracking>
+                </observers>
+            </checkout_cart_add_product_complete>
+            <checkout_onepage_controller_success_action>
+                <observers>
+                    <uduny_order_place_tracking>
+                        <type>singleton</type>
+                        <class>uduny/observer</class>
+                        <method>onOrderPlace</method>
+                    </uduny_order_place_tracking>
+                </observers>
+            </checkout_onepage_controller_success_action>
+        </events>
+    </frontend>
+
+    <admin>
+        <routers>
+            <adminhtml>
+                <args>
+                    <modules>
+                        <unusualdope_uduny before="Mage_Adminhtml">UnusualDope_Uduny_Adminhtml</unusualdope_uduny>
+                    </modules>
+                </args>
+            </adminhtml>
+        </routers>
+    </admin>
+
+    <adminhtml>
+        <layout>
+            <updates>
+                <uduny>
+                    <file>uduny.xml</file>
+                </uduny>
+            </updates>
+        </layout>
+    </adminhtml>
+
+    <default>
+        <uduny>
+            <general>
+                <enabled>0</enabled>
+                <master_token></master_token>
+                <server_whitelist></server_whitelist>
+                <production_mode>0</production_mode>
+                <debug_mode>0</debug_mode>
+            </general>
+            <frontend>
+                <script_url></script_url>
+                <search_url></search_url>
+                <trigger_clicked></trigger_clicked>
+                <trigger_typing>#search</trigger_typing>
+                <image_width>300</image_width>
+                <image_height>300</image_height>
+            </frontend>
+            <export>
+                <pricelist_mode>auto</pricelist_mode>
+                <currency_location_map></currency_location_map>
+            </export>
+        </uduny>
+    </default>
+</config>

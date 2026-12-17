@@ -1,0 +1,26 @@
+{
+    "name": "unusualdope/openmage-uduny",
+    "description": "Uduny/Typesense Search Integration for OpenMage LTS / Magento 1.9 - Product catalog export API, multi-currency/multi-location pricing, and storefront UdSearch embed",
+    "type": "magento-module",
+    "license": "proprietary",
+    "version": "1.2.0",
+    "authors": [
+        {
+            "name": "UnusualDope",
+            "email": "dev@unusualdope.com"
+        }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "extra": {
+        "map": [
+            ["app/etc/modules/UnusualDope_Uduny.xml", "app/etc/modules/UnusualDope_Uduny.xml"],
+            ["app/code/community/UnusualDope/Uduny", "app/code/community/UnusualDope/Uduny"],
+            ["app/design/frontend/base/default/layout/uduny.xml", "app/design/frontend/base/default/layout/uduny.xml"],
+            ["app/design/frontend/base/default/template/uduny", "app/design/frontend/base/default/template/uduny"],
+            ["app/design/adminhtml/default/default/layout/uduny.xml", "app/design/adminhtml/default/default/layout/uduny.xml"],
+            ["app/design/adminhtml/default/default/template/uduny", "app/design/adminhtml/default/default/template/uduny"]
+        ]
+    }
+}

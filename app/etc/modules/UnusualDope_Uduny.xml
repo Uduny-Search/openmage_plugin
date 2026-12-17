@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<config>
+    <modules>
+        <UnusualDope_Uduny>
+            <active>true</active>
+            <codePool>community</codePool>
+            <depends>
+                <Mage_Core/>
+                <Mage_Catalog/>
+                <Mage_CatalogInventory/>
+                <Mage_Directory/>
+                <Mage_Checkout/>
+                <Mage_Sales/>
+                <Mage_Customer/>
+                <Mage_Adminhtml/>
+            </depends>
+        </UnusualDope_Uduny>
+    </modules>
+</config>

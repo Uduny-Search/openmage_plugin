@@ -1,0 +1,131 @@
+<?php
+/**
+ * Uduny Storefront Widget & Session Tracking Template (OpenMage)
+ *
+ * @var UnusualDope_Uduny_Block_Tracking $this
+ */
+
+if (!$this->shouldTrack()) {
+    return;
+}
+
+$scriptUrl = $this->getScriptUrl();
+$outputStoreContext = $this->shouldOutputStoreContext();
+?>
+<?php if ($outputStoreContext || $scriptUrl !== ''): ?>
+<script type="text/javascript">
+<?php if ($outputStoreContext): ?>
+window.UdunyStoreContext = <?php echo $this->getStoreContextJson(); ?>;
+<?php endif; ?>
+<?php if ($scriptUrl !== ''): ?>
+window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
+<?php endif; ?>
+</script>
+<?php endif; ?>
+<?php if ($scriptUrl !== ''): ?>
+<script type="text/javascript" src="<?php echo $this->escapeUrl($scriptUrl); ?>" defer="defer"></script>
+<?php endif; ?>
+
+<script type="text/javascript">
+(function (window, document) {
+    'use strict';
+
+    var STORAGE_KEY = 'uduny_session_token';
+    var cfg = <?php echo $this->getTrackerConfigJson(); ?>;
+
+    var tracker = {
+        initialized: false,
+        config: cfg,
+
+        init: function (config) {
+            this.config = config || this.config || {};
+            if (this.config.enabled === false) {
+                return;
+            }
+            if (this.initialized && !this.config.forceRefresh) {
+                return;
+            }
+            this.initialized = true;
+
+            var existing = this.getToken();
+            if (existing && !this.config.forceRefresh) {
+                return;
+            }
+
+            this.registerSession();
+        },
+
+        registerSession: function () {
+            var self = this;
+            var url = this.config.trackUrl;
+            if (!url) {
+                return;
+            }
+
+            var onDone = function (response) {
+                if (response && response.success && response.token) {
+                    self.setToken(response.token);
+                    try {
+                        var ev = new CustomEvent('uduny:session:ready', {
+                            detail: {
+                                token: response.token,
+                                isLoggedIn: !!response.is_logged_in
+                            }
+                        });
+                        document.dispatchEvent(ev);
+                    } catch (e) {
+                        // Ignore CustomEvent error in legacy browsers
+                    }
+                }
+            };
+
+            if (window.fetch) {
+                window.fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(onDone)
+                    .catch(function () {});
+            } else {
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', url, true);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
+                        try {
+                            onDone(JSON.parse(xhr.responseText));
+                        } catch (e) {}
+                    }
+                };
+                xhr.send();
+            }
+        },
+
+        getToken: function () {
+            try { return window.sessionStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+        },
+
+        setToken: function (token) {
+            try { window.sessionStorage.setItem(STORAGE_KEY, token); } catch (e) {}
+        },
+
+        clearToken: function () {
+            try { window.sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        },
+
+        isTracked: function () {
+            return !!this.getToken();
+        }
+    };
+
+    window.UdunySessionTracker = tracker;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { tracker.init(cfg); });
+    } else {
+        tracker.init(cfg);
+    }
+})(window, document);
+</script>
