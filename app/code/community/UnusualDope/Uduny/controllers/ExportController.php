@@ -53,14 +53,36 @@ class UnusualDope_Uduny_ExportController extends Mage_Core_Controller_Front_Acti
 
             /** @var UnusualDope_Uduny_Model_ProductExporter $exporter */
             $exporter = Mage::getModel('uduny/productExporter');
-            $items = $exporter->export($exportList);
+
+            // Pagination (PrestaShop-compatible: limit/offset)
+            $limit = (int) $this->getRequest()->getParam('limit', UnusualDope_Uduny_Model_ProductExporter::DEFAULT_LIMIT);
+            $offset = (int) $this->getRequest()->getParam('offset', 0);
+            if ($limit <= 0) {
+                $limit = UnusualDope_Uduny_Model_ProductExporter::DEFAULT_LIMIT;
+            }
+            if ($offset < 0) {
+                $offset = 0;
+            }
+
+            $items = $exporter->export($exportList, $limit, $offset);
 
             $logger->info('Export completed', [
                 'slug' => $slug,
                 'count' => count($items),
+                'limit' => $limit,
+                'offset' => $offset,
             ]);
 
-            $this->sendJson(['items' => $items], 200);
+            $response = [];
+
+            // Add total count when explicitly requested (?request_total=1)
+            if ((int) $this->getRequest()->getParam('request_total', 0) === 1) {
+                $response['total'] = $exporter->getTotal($exportList);
+            }
+
+            $response['items'] = $items;
+
+            $this->sendJson($response, 200);
         } catch (Exception $e) {
             $logger->error('Export error: ' . $e->getMessage());
             $this->sendError('Internal server error', 500);

@@ -28,3 +28,16 @@ Go to **System → Configuration → UnusualDope → Uduny Settings** (or **Udun
 - `GET /uduny/test` — health check
 - `GET /uduny/export/{slug}` (or `/uduny/export/index/slug/{slug}`) — JSON product feed (`{ "items": [...] }`)
 - `POST /uduny/track/session` — session token registration
+
+### Feed Pagination
+The export feed is paginated with the same contract as the PrestaShop integration:
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `limit` | `100` | Products per page |
+| `offset` | `0` | Starting offset |
+| `request_total` | – | Set to `1` to include the full product count as `total` |
+
+When `request_total=1`, the response is `{ "total": <count>, "items": [...] }`; otherwise `{ "items": [...] }`. Products are ordered by `entity_id` ascending so consecutive pages are stable.
+
+Example: `GET /uduny/export/{slug}?limit=100&offset=0&request_total=1&token=...`

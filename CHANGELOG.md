@@ -2,6 +2,19 @@
 
 All notable changes to the OpenMage Uduny module are documented here.
 
+## [1.3.0] - 2026-12-18
+
+### Added
+- **Feed pagination** matching the PrestaShop integration contract on `GET /uduny/export/{slug}`:
+  - `limit` (default `100`) — products per page
+  - `offset` (default `0`) — starting offset
+  - `request_total=1` — adds a `total` field with the full matching product count (ignoring pagination)
+  - Products are ordered by `entity_id` ascending so consecutive pages are stable
+- New `UnusualDope_Uduny_Model_ProductExporter::getTotal()` helper returning the unpaginated matching product count
+
+### Changed
+- JSON feed response is now `{ "items": [...] }` with an optional `total` field (previously `items` only)
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

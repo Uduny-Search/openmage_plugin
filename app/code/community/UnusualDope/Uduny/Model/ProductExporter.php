@@ -26,12 +26,23 @@ class UnusualDope_Uduny_Model_ProductExporter
     ];
 
     /**
-     * Export products for the given ExportList model
+     * Default number of products per page, matching the PrestaShop integration.
+     */
+    const DEFAULT_LIMIT = 100;
+
+    /**
+     * Export products for the given ExportList model.
+     *
+     * Pagination follows the PrestaShop integration contract:
+     *   - `limit`  products per page (default 100)
+     *   - `offset` starting offset (default 0)
      *
      * @param UnusualDope_Uduny_Model_Exportlist $exportList
+     * @param int $limit
+     * @param int $offset
      * @return array<int, array<string, mixed>>
      */
-    public function export(UnusualDope_Uduny_Model_Exportlist $exportList): array
+    public function export(UnusualDope_Uduny_Model_Exportlist $exportList, int $limit = self::DEFAULT_LIMIT, int $offset = 0): array
     {
         /** @var UnusualDope_Uduny_Model_Logger $logger */
         $logger = Mage::getSingleton('uduny/logger');
@@ -55,38 +66,16 @@ class UnusualDope_Uduny_Model_ProductExporter
             $exportableAttributes = $this->loadExportableAttributeCodes();
 
             /** @var Mage_Catalog_Model_Resource_Product_Collection $collection */
-            $collection = Mage::getResourceModel('catalog/product_collection');
-            $collection->setStoreId($storeId);
-            $collection->addStoreFilter($storeId);
-            $collection->addAttributeToSelect('*');
-            $collection->addUrlRewrite();
+            $collection = $this->buildCollection($exportList, $storeId);
 
-            $this->applyStatusFilter($collection, (string) $exportList->getData('status_filter'));
-            $this->applyStockFilter($collection, (string) $exportList->getData('stock_filter'));
-
-            $categoryIds = $exportList->getCategoryIdsArray();
-            if (!empty($categoryIds)) {
-                $this->applyIncludeCategoryFilter($collection, $categoryIds);
+            // Pagination (PrestaShop-compatible: limit/offset). A deterministic sort
+            // is required so consecutive pages don't overlap or skip products.
+            $collection->setOrder('entity_id', 'ASC');
+            if ($limit > 0) {
+                $collection->setPageSize($limit);
+                $page = (int) floor(max(0, $offset) / $limit) + 1;
+                $collection->setCurPage($page);
             }
-
-            $excludeCategoryIds = $exportList->getExcludeCategoryIdsArray();
-            if (!empty($excludeCategoryIds)) {
-                $this->applyExcludeCategoryFilter($collection, $excludeCategoryIds);
-            }
-
-            $brandIds = $exportList->getBrandIdsArray();
-            if (!empty($brandIds)) {
-                $collection->addAttributeToFilter('manufacturer', ['in' => $brandIds]);
-            }
-
-            $collection->addAttributeToFilter(
-                'visibility',
-                ['in' => [
-                    Mage_Catalog_Model_Product_Visibility::VISIBILITY_IN_CATALOG,
-                    Mage_Catalog_Model_Product_Visibility::VISIBILITY_IN_SEARCH,
-                    Mage_Catalog_Model_Product_Visibility::VISIBILITY_BOTH,
-                ]]
-            );
 
             $logger->debug('Collection size: ' . $collection->getSize());
 
@@ -145,6 +134,75 @@ class UnusualDope_Uduny_Model_ProductExporter
         } finally {
             $appEmulation->stopEnvironmentEmulation($emulatedInfo);
         }
+    }
+
+    /**
+     * Get the total number of products matching the export list filters,
+     * ignoring pagination. Used for the PrestaShop-compatible `total` field.
+     *
+     * @param UnusualDope_Uduny_Model_Exportlist $exportList
+     * @return int
+     */
+    public function getTotal(UnusualDope_Uduny_Model_Exportlist $exportList): int
+    {
+        $storeId = (int) ($exportList->getData('store_id') ?: Mage::app()->getStore()->getId());
+
+        /** @var Mage_Core_Model_App_Emulation $appEmulation */
+        $appEmulation = Mage::getSingleton('core/app_emulation');
+        $emulatedInfo = $appEmulation->startEnvironmentEmulation($storeId, Mage_Core_Model_App_Area::AREA_FRONTEND);
+
+        try {
+            return (int) $this->buildCollection($exportList, $storeId)->getSize();
+        } finally {
+            $appEmulation->stopEnvironmentEmulation($emulatedInfo);
+        }
+    }
+
+    /**
+     * Build the base product collection with all export list filters applied
+     * (no pagination).
+     *
+     * @param UnusualDope_Uduny_Model_Exportlist $exportList
+     * @param int $storeId
+     * @return Mage_Catalog_Model_Resource_Product_Collection
+     */
+    private function buildCollection(UnusualDope_Uduny_Model_Exportlist $exportList, int $storeId)
+    {
+        /** @var Mage_Catalog_Model_Resource_Product_Collection $collection */
+        $collection = Mage::getResourceModel('catalog/product_collection');
+        $collection->setStoreId($storeId);
+        $collection->addStoreFilter($storeId);
+        $collection->addAttributeToSelect('*');
+        $collection->addUrlRewrite();
+
+        $this->applyStatusFilter($collection, (string) $exportList->getData('status_filter'));
+        $this->applyStockFilter($collection, (string) $exportList->getData('stock_filter'));
+
+        $categoryIds = $exportList->getCategoryIdsArray();
+        if (!empty($categoryIds)) {
+            $this->applyIncludeCategoryFilter($collection, $categoryIds);
+        }
+
+        $excludeCategoryIds = $exportList->getExcludeCategoryIdsArray();
+        if (!empty($excludeCategoryIds)) {
+            $this->applyExcludeCategoryFilter($collection, $excludeCategoryIds);
+        }
+
+        $brandIds = $exportList->getBrandIdsArray();
+        if (!empty($brandIds)) {
+            $collection->addAttributeToFilter('manufacturer', ['in' => $brandIds]);
+        }
+
+        $collection->addAttributeToFilter(
+            'visibility',
+            ['in' => [
+                Mage_Catalog_Model_Product_Visibility::VISIBILITY_IN_CATALOG,
+                Mage_Catalog_Model_Product_Visibility::VISIBILITY_IN_SEARCH,
+                Mage_Catalog_Model_Product_Visibility::VISIBILITY_BOTH,
+            ]]
+        );
+
+        return $collection;
     }
 
     /**
