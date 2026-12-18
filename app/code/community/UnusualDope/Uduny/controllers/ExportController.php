@@ -54,11 +54,16 @@ class UnusualDope_Uduny_ExportController extends Mage_Core_Controller_Front_Acti
             /** @var UnusualDope_Uduny_Model_ProductExporter $exporter */
             $exporter = Mage::getModel('uduny/productExporter');
 
-            // Pagination (PrestaShop-compatible: limit/offset)
+            // Pagination (PrestaShop-compatible: limit/offset). Pagination is always
+            // enforced: a missing or oversized limit still yields a bounded page
+            // instead of the whole catalog.
             $limit = (int) $this->getRequest()->getParam('limit', UnusualDope_Uduny_Model_ProductExporter::DEFAULT_LIMIT);
             $offset = (int) $this->getRequest()->getParam('offset', 0);
             if ($limit <= 0) {
                 $limit = UnusualDope_Uduny_Model_ProductExporter::DEFAULT_LIMIT;
+            }
+            if ($limit > UnusualDope_Uduny_Model_ProductExporter::MAX_LIMIT) {
+                $limit = UnusualDope_Uduny_Model_ProductExporter::MAX_LIMIT;
             }
             if ($offset < 0) {
                 $offset = 0;

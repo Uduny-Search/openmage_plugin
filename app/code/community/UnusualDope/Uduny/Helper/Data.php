@@ -227,6 +227,27 @@ class UnusualDope_Uduny_Helper_Data extends Mage_Core_Helper_Abstract
     }
 
     /**
+     * Build the public (external) export feed URL for a given slug and store.
+     *
+     * Produces the clean frontend URL (`/uduny/export/{slug}`) resolved against
+     * the store's base URL, so it can be copied and consumed by the Uduny indexer.
+     *
+     * @param string $slug
+     * @param int|string|Mage_Core_Model_Store|null $store
+     * @return string
+     */
+    public function getExportUrl(string $slug, $store = null): string
+    {
+        if ($slug === '') {
+            return '';
+        }
+
+        $baseUrl = Mage::app()->getStore($store)->getBaseUrl(Mage_Core_Model_Store::URL_TYPE_LINK);
+
+        return rtrim($baseUrl, '/') . '/uduny/export/' . rawurlencode($slug);
+    }
+
+    /**
      * Parse comma-separated CSS selectors
      *
      * @param string $raw

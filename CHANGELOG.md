@@ -2,6 +2,14 @@
 
 All notable changes to the OpenMage Uduny module are documented here.
 
+## [1.3.2] - 2026-12-18
+
+### Added
+- **External URL column with Copy button** on the admin Export Lists grid: shows the public feed URL (`/uduny/export/{slug}`) for each list and copies it to the clipboard in one click.
+
+### Changed
+- Pagination is now always enforced: the feed never returns the whole catalog in a single request. `limit` is clamped to the new `MAX_LIMIT` (1000); a missing or oversized `limit` still yields a bounded page.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

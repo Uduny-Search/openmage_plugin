@@ -1,6 +1,53 @@
 <?xml version="1.0"?>
 <layout version="0.1.0">
     <adminhtml_uduny_exportlist_index>
+        <reference name="head">
+            <block type="core/text" name="uduny.exportlist.grid.assets">
+                <action method="setText">
+                    <text><![CDATA[
+<style type="text/css">
+.uduny-export-url-wrap { display: flex; align-items: center; gap: 6px; }
+.uduny-export-url-input { flex: 1 1 auto; width: 100%; font-family: monospace; font-size: 11px; padding: 2px 4px; }
+.uduny-copy-btn { white-space: nowrap; }
+</style>
+<script type="text/javascript">
+function udunyCopyExportUrl(inputId, btn) {
+    var input = document.getElementById(inputId);
+    if (!input) { return; }
+    input.select();
+    input.setSelectionRange(0, 99999);
+    var done = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(function () {
+            udunyFlashCopied(btn);
+        }).catch(function () {
+            udunyFallbackCopy(input, btn);
+        });
+        done = true;
+    }
+    if (!done) {
+        udunyFallbackCopy(input, btn);
+    }
+}
+function udunyFallbackCopy(input, btn) {
+    try {
+        document.execCommand('copy');
+    } catch (e) {
+        // Last resort: leave the text selected so the user can copy manually.
+    }
+    udunyFlashCopied(btn);
+}
+function udunyFlashCopied(btn) {
+    if (!btn) { return; }
+    var original = btn.innerHTML;
+    btn.innerHTML = 'Copied!';
+    setTimeout(function () { btn.innerHTML = original; }, 1500);
+}
+</script>
+]]></text>
+                </action>
+            </block>
+        </reference>
         <reference name="content">
             <block type="uduny/adminhtml_exportlist" name="uduny.exportlist.grid.container"/>
         </reference>

@@ -44,6 +44,15 @@ class UnusualDope_Uduny_Block_Adminhtml_Exportlist_Grid extends Mage_Adminhtml_B
             'index' => 'slug',
         ]);
 
+        $this->addColumn('export_url', [
+            'header' => $helper->__('External URL'),
+            'index' => 'slug',
+            'renderer' => 'uduny/adminhtml_exportlist_grid_renderer_exportUrl',
+            'filter' => false,
+            'sortable' => false,
+            'width' => '340px',
+        ]);
+
         if (!Mage::app()->isSingleStoreMode()) {
             $this->addColumn('store_id', [
                 'header' => $helper->__('Store View'),

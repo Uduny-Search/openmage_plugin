@@ -31,10 +31,17 @@ class UnusualDope_Uduny_Model_ProductExporter
     const DEFAULT_LIMIT = 100;
 
     /**
+     * Hard upper bound for the number of products returned in a single request.
+     * Pagination is always enforced: even without a querystring, or with an
+     * oversized `limit`, the feed never returns the whole catalog at once.
+     */
+    const MAX_LIMIT = 1000;
+
+    /**
      * Export products for the given ExportList model.
      *
      * Pagination follows the PrestaShop integration contract:
-     *   - `limit`  products per page (default 100)
+     *   - `limit`  products per page (default 100, capped at MAX_LIMIT)
      *   - `offset` starting offset (default 0)
      *
      * @param UnusualDope_Uduny_Model_Exportlist $exportList
@@ -44,6 +51,17 @@ class UnusualDope_Uduny_Model_ProductExporter
      */
     public function export(UnusualDope_Uduny_Model_Exportlist $exportList, int $limit = self::DEFAULT_LIMIT, int $offset = 0): array
     {
+        // Always enforce pagination: never allow an unbounded page size.
+        if ($limit <= 0) {
+            $limit = self::DEFAULT_LIMIT;
+        }
+        if ($limit > self::MAX_LIMIT) {
+            $limit = self::MAX_LIMIT;
+        }
+        if ($offset < 0) {
+            $offset = 0;
+        }
+
         /** @var UnusualDope_Uduny_Model_Logger $logger */
         $logger = Mage::getSingleton('uduny/logger');
         /** @var UnusualDope_Uduny_Model_PriceContextResolver $priceResolver */
