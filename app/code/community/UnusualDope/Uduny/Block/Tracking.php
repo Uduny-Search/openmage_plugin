@@ -149,6 +149,19 @@ class UnusualDope_Uduny_Block_Tracking extends Mage_Core_Block_Template
     }
 
     /**
+     * Cart add + event queue endpoints for the storefront widget.
+     *
+     * @return string
+     */
+    public function getCartAddConfigJson(): string
+    {
+        return (string) json_encode([
+            'cartAddUrl' => $this->getUrl('uduny/cart/add'),
+            'eventUrl' => $this->getUrl('uduny/track/event'),
+        ]);
+    }
+
+    /**
      * @return string
      */
     public function getTrackerConfigJson(): string

@@ -15,10 +15,6 @@ class UnusualDope_Uduny_Model_Observer
     {
         /** @var UnusualDope_Uduny_Helper_Data $helper */
         $helper = Mage::helper('uduny');
-        if (!$helper->isEnabled()) {
-            return;
-        }
-
         /** @var UnusualDope_Uduny_Model_Logger $logger */
         $logger = Mage::getSingleton('uduny/logger');
 
@@ -28,19 +24,30 @@ class UnusualDope_Uduny_Model_Observer
                 return;
             }
 
-            $request = $observer->getEvent()->getRequest();
-            $qty = $request ? (float) ($request->getParam('qty') ?: 1) : 1.0;
+            if (!$helper->isEnabled((int) $product->getStoreId())) {
+                return;
+            }
 
-            $eventData = [
+            $request = $observer->getEvent()->getRequest();
+            $qty = (float) ($request ? ($request->getParam('qty') ?: 1) : 1);
+
+            // The search session is normally bound by /uduny/cart/add; a plain
+            // storefront add-to-cart may still carry it in the request.
+            /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
+            $events = Mage::getSingleton('uduny/conversionEvents');
+            if ($request) {
+                $events->bind($request->getParam('user_session'));
+            }
+
+            $events->enqueue([
                 'event' => 'add_to_cart',
                 'product_id' => (int) $product->getId(),
                 'product_name' => (string) $product->getName(),
                 'quantity' => $qty,
                 'price' => (float) $product->getFinalPrice(),
-                'user_session' => $this->getUdunyToken(),
-            ];
+            ]);
 
-            $logger->info('Add to cart event', $eventData);
+            $logger->debug('Add to cart queued', ['product_id' => (int) $product->getId()]);
         } catch (Exception $e) {
             $logger->error('Add to cart tracking error: ' . $e->getMessage());
         }
@@ -56,10 +63,6 @@ class UnusualDope_Uduny_Model_Observer
     {
         /** @var UnusualDope_Uduny_Helper_Data $helper */
         $helper = Mage::helper('uduny');
-        if (!$helper->isEnabled()) {
-            return;
-        }
-
         /** @var UnusualDope_Uduny_Model_Logger $logger */
         $logger = Mage::getSingleton('uduny/logger');
 
@@ -70,6 +73,10 @@ class UnusualDope_Uduny_Model_Observer
                 : (int) Mage::getSingleton('checkout/session')->getLastOrderId();
 
             if ($orderId <= 0) {
+                return;
+            }
+
+            if (!$helper->isEnabled()) {
                 return;
             }
 
@@ -92,38 +99,19 @@ class UnusualDope_Uduny_Model_Observer
                 $totalQty += $qtyOrdered;
             }
 
-            $eventData = [
+            /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
+            $events = Mage::getSingleton('uduny/conversionEvents');
+            $events->enqueue([
                 'event' => 'purchase',
                 'order_id' => (string) $order->getIncrementId(),
                 'total_amount' => (float) $order->getGrandTotal(),
                 'total_quantity' => $totalQty,
                 'data' => $products,
-                'user_session' => $this->getUdunyToken(),
-            ];
+            ]);
 
-            $logger->info('Purchase event', $eventData);
+            $logger->debug('Purchase queued', ['order_id' => (string) $order->getIncrementId()]);
         } catch (Exception $e) {
             $logger->error('Order tracking error: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Lookup current session's Uduny token
-     *
-     * @return string|null
-     */
-    private function getUdunyToken(): ?string
-    {
-        $sessionId = (string) Mage::getSingleton('core/session')->getEncryptedSessionId();
-        if ($sessionId === '') {
-            $sessionId = (string) session_id();
-        }
-        if ($sessionId === '') {
-            return null;
-        }
-
-        /** @var UnusualDope_Uduny_Model_Sessiontracking $record */
-        $record = Mage::getModel('uduny/sessiontracking')->loadBySessionId($sessionId);
-        return $record->getId() ? (string) $record->getData('uduny_token') : null;
     }
 }

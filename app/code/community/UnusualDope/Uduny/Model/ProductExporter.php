@@ -10,21 +10,6 @@
 
 class UnusualDope_Uduny_Model_ProductExporter
 {
-    const EXCLUDED_ATTRIBUTES = [
-        'manufacturer',
-        'brand',
-        'price',
-        'special_price',
-        'cost',
-        'tier_price',
-        'msrp',
-        'weight',
-        'tax_class_id',
-        'status',
-        'visibility',
-        'quantity_and_stock_status',
-    ];
-
     /**
      * Default number of products per page, matching the PrestaShop integration.
      */
@@ -81,18 +66,16 @@ class UnusualDope_Uduny_Model_ProductExporter
             $primaryContext = $priceResolver->getPrimaryContext($storeId, $contexts);
             $includePrices = $priceResolver->shouldIncludePrices($storeId, $contexts);
 
-            $exportableAttributes = $this->loadExportableAttributeCodes();
-
             /** @var Mage_Catalog_Model_Resource_Product_Collection $collection */
             $collection = $this->buildCollection($exportList, $storeId);
 
             // Pagination (PrestaShop-compatible: limit/offset). A deterministic sort
             // is required so consecutive pages don't overlap or skip products.
+            // Use a real SQL LIMIT/OFFSET: page-number arithmetic
+            // (floor(offset/limit)+1) silently repeats rows for non-multiple offsets.
             $collection->setOrder('entity_id', 'ASC');
             if ($limit > 0) {
-                $collection->setPageSize($limit);
-                $page = (int) floor(max(0, $offset) / $limit) + 1;
-                $collection->setCurPage($page);
+                $collection->getSelect()->limit($limit, max(0, $offset));
             }
 
             $logger->debug('Collection size: ' . $collection->getSize());
@@ -143,7 +126,6 @@ class UnusualDope_Uduny_Model_ProductExporter
                     $productWebsiteIdsMap,
                     $stockMap,
                     $categoryNamesMap,
-                    $exportableAttributes,
                     $priceResolver
                 );
             }
@@ -393,7 +375,6 @@ class UnusualDope_Uduny_Model_ProductExporter
      * @param array<int, int[]> $productWebsiteIdsMap
      * @param array<int, array{qty: float, is_in_stock: bool, backorders: int}> $stockMap
      * @param array<int, string> $categoryNamesMap
-     * @param string[] $exportableAttributes
      * @param UnusualDope_Uduny_Model_PriceContextResolver $priceResolver
      * @return array<string, mixed>
      */
@@ -410,7 +391,6 @@ class UnusualDope_Uduny_Model_ProductExporter
         array $productWebsiteIdsMap,
         array $stockMap,
         array $categoryNamesMap,
-        array $exportableAttributes,
         UnusualDope_Uduny_Model_PriceContextResolver $priceResolver
     ): array {
         $productId = (int) $product->getId();
@@ -449,14 +429,13 @@ class UnusualDope_Uduny_Model_ProductExporter
             }
         }
 
-        $attributes = $this->extractAttributes($product, $exportableAttributes, $superAttributeCodes);
-
         // Build variants for configurable products
         $variants = [];
         if ($product->getTypeId() === Mage_Catalog_Model_Product_Type_Configurable::TYPE_CODE && !empty($children)) {
             $variants = $this->buildVariants(
                 $children,
                 $superAttributes,
+                $storeId,
                 $stockFilter,
                 $productUrl,
                 $imageUrl,
@@ -499,16 +478,13 @@ class UnusualDope_Uduny_Model_ProductExporter
             'brands' => $brands,
         ];
 
-        if (!empty($attributes)) {
-            $item['attributes'] = $attributes;
-        }
-
         if ($includePrices) {
             // Guaranteed indexed JSON array: [{ location, currency, price, sale }, ...]
             $item['prices'] = array_values($prices);
         }
 
         if (!empty($variants)) {
+            $item['attributes'] = $this->extractVariantAttributes($product, $superAttributes);
             $item['variants'] = array_values($variants);
         }
 
@@ -520,6 +496,7 @@ class UnusualDope_Uduny_Model_ProductExporter
      *
      * @param Mage_Catalog_Model_Product[] $children
      * @param array<string, string> $superAttributes
+     * @param int $storeId
      * @param string $stockFilter
      * @param string $parentUrl
      * @param string|null $parentImageUrl
@@ -536,6 +513,7 @@ class UnusualDope_Uduny_Model_ProductExporter
     private function buildVariants(
         array $children,
         array $superAttributes,
+        int $storeId,
         string $stockFilter,
         string $parentUrl,
         ?string $parentImageUrl,
@@ -573,6 +551,8 @@ class UnusualDope_Uduny_Model_ProductExporter
                 $val = $this->getAttributeDisplayValue($child, $code);
                 if ($val !== null && $val !== '') {
                     $combinations[] = [
+                        'id_group' => 0,
+                        'id_value' => 0,
                         'group' => $groupLabel,
                         'value' => $val,
                     ];
@@ -586,9 +566,21 @@ class UnusualDope_Uduny_Model_ProductExporter
                 $variantUrl = $parentUrl . $separator . http_build_query($queryParams);
             }
 
+            // M1's configurable type instance returns children without the `name`
+            // attribute selected; load it so the variant matches the Magento 2 feed.
+            $childName = (string) $child->getName();
+            if ($childName === '') {
+                $childName = (string) Mage::getResourceModel('catalog/product')->getAttributeRawValue(
+                    $childId,
+                    'name',
+                    $storeId
+                );
+            }
+
             $variant = [
                 'variant_id' => (string) $childId,
-                'name' => (string) $child->getName(),
+                'reference' => (string) $child->getSku(),
+                'name' => $childName,
                 'price' => $childPrice['price'],
                 'sale' => $childPrice['sale'],
                 'quantity' => $childQty,
@@ -686,28 +678,56 @@ class UnusualDope_Uduny_Model_ProductExporter
     }
 
     /**
+     * Extract variant (super) attributes as {code: {name, options[]}}.
+     * Matches the Magento 2 feed: only present on configurable products.
+     *
      * @param Mage_Catalog_Model_Product $product
-     * @param string[] $exportableCodes
-     * @param string[] $excludeCodes
-     * @return array<string, string>
+     * @param array<string, string> $superAttributes [attribute_code => label]
+     * @return array<string, array{name: string, options: string[]}>
      */
-    private function extractAttributes(
-        Mage_Catalog_Model_Product $product,
-        array $exportableCodes,
-        array $excludeCodes
-    ): array {
+    private function extractVariantAttributes(Mage_Catalog_Model_Product $product, array $superAttributes): array
+    {
         $attributes = [];
-        foreach ($exportableCodes as $code) {
-            if (in_array($code, $excludeCodes, true)) {
-                continue;
+        foreach ($superAttributes as $code => $label) {
+            $attribute = $product->getResource()->getAttribute($code);
+            $options = ($attribute && $attribute->usesSource())
+                ? $attribute->getSource()->getAllOptions(false)
+                : [];
+            $values = [];
+            foreach ($options as $option) {
+                if (isset($option['label']) && trim((string) $option['label']) !== '') {
+                    $values[] = (string) $option['label'];
+                }
             }
-            $val = $this->getAttributeDisplayValue($product, $code);
-            if ($val !== null && $val !== '') {
-                $attributes[$code] = $val;
-            }
+            $attributes[$code] = ['name' => $label, 'options' => array_values(array_unique($values))];
         }
 
         return $attributes;
+    }
+
+    /**
+     * @param Mage_Catalog_Model_Product $product
+     * @param string $code
+     * @return string[]
+     */
+    private function getAttributeOptions(Mage_Catalog_Model_Product $product, string $code): array
+    {
+        $raw = $product->getData($code);
+        if ($raw === null || $raw === '' || $raw === false) {
+            return [];
+        }
+
+        $attribute = $product->getResource()->getAttribute($code);
+        $value = ($attribute && $attribute->usesSource()) ? $product->getAttributeText($code) : $raw;
+
+        $options = [];
+        foreach (is_array($value) ? $value : [$value] as $option) {
+            if (is_scalar($option) && trim((string) $option) !== '') {
+                $options[] = trim((string) $option);
+            }
+        }
+
+        return $options;
     }
 
     /**
@@ -717,62 +737,8 @@ class UnusualDope_Uduny_Model_ProductExporter
      */
     private function getAttributeDisplayValue(Mage_Catalog_Model_Product $product, string $code): ?string
     {
-        $raw = $product->getData($code);
-        if ($raw === null || $raw === '' || $raw === false) {
-            return null;
-        }
-
-        $attribute = $product->getResource()->getAttribute($code);
-        if (!$attribute) {
-            return is_scalar($raw) ? trim((string) $raw) : null;
-        }
-
-        if ($attribute->usesSource()) {
-            $text = $product->getAttributeText($code);
-            if (is_array($text)) {
-                $joined = implode(', ', array_filter(array_map('strval', $text), 'strlen'));
-                return $joined !== '' ? $joined : null;
-            }
-            if ($text !== false && $text !== null && (string) $text !== '') {
-                return (string) $text;
-            }
-            return null;
-        }
-
-        if (is_scalar($raw)) {
-            $str = trim((string) $raw);
-            return $str !== '' ? $str : null;
-        }
-
-        return null;
-    }
-
-    /**
-     * @return string[]
-     */
-    private function loadExportableAttributeCodes(): array
-    {
-        /** @var Mage_Catalog_Model_Resource_Product_Attribute_Collection $collection */
-        $collection = Mage::getResourceModel('catalog/product_attribute_collection');
-        $collection->addFieldToFilter('is_user_defined', 1);
-        $collection->addFieldToFilter(
-            ['is_visible_on_front', 'is_filterable', 'is_searchable'],
-            [
-                ['eq' => 1],
-                ['gt' => 0],
-                ['eq' => 1],
-            ]
-        );
-
-        $codes = [];
-        foreach ($collection as $attr) {
-            $code = (string) $attr->getAttributeCode();
-            if ($code !== '' && !in_array($code, self::EXCLUDED_ATTRIBUTES, true)) {
-                $codes[] = $code;
-            }
-        }
-
-        return array_values(array_unique($codes));
+        $options = $this->getAttributeOptions($product, $code);
+        return $options === [] ? null : implode(', ', $options);
     }
 
     /**

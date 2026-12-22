@@ -63,11 +63,59 @@ class UnusualDope_Uduny_TrackController extends Mage_Core_Controller_Front_Actio
     }
 
     /**
+     * Conversion event queue: POST /uduny/track/event
+     *
+     * Params:
+     *   user_session  optional, binds the Uduny search session
+     *   ack           optional, event id to acknowledge as delivered
+     *
+     * Returns the pending queue as a JSON object keyed by event id.
+     * Mirrors UnusualDope\Uduny\Controller\Track\Event on Magento 2.
+     *
+     * @return void
+     */
+    public function eventAction(): void
+    {
+        /** @var UnusualDope_Uduny_Helper_Data $helper */
+        $helper = Mage::helper('uduny');
+        /** @var UnusualDope_Uduny_Model_Logger $logger */
+        $logger = Mage::getSingleton('uduny/logger');
+
+        if (!$this->getRequest()->isPost()) {
+            $this->sendJson(['success' => false, 'error' => 'POST required'], 405);
+            return;
+        }
+
+        try {
+            if (!$helper->isEnabled()) {
+                $this->sendJson(['success' => false, 'error' => 'Module is disabled'], 503);
+                return;
+            }
+
+            /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
+            $events = Mage::getSingleton('uduny/conversionEvents');
+
+            $events->bind($this->getRequest()->getParam('user_session'));
+
+            $ack = $this->getRequest()->getParam('ack');
+            if (is_string($ack) && $ack !== '') {
+                $events->acknowledge($ack);
+            }
+
+            $this->getResponse()->setHeader('Cache-Control', 'no-store', true);
+            $this->sendJson((object) $events->pending());
+        } catch (Exception $e) {
+            $logger->error('Event queue error: ' . $e->getMessage());
+            $this->sendJson(['error' => 'Internal error'], 500);
+        }
+    }
+
+    /**
      * @param array $data
      * @param int $statusCode
      * @return void
      */
-    private function sendJson(array $data, int $statusCode = 200): void
+    private function sendJson($data, int $statusCode = 200): void
     {
         $this->getResponse()
             ->setHttpResponseCode($statusCode)
