@@ -122,6 +122,184 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
 
     window.UdunySessionTracker = tracker;
 
+    // ---------------------------------------------------------------------
+    // Conversion delivery: pull queued events and POST them to Uduny.
+    // The search widget opens a session by posting a message from its iframe
+    // (see the ud-src-frame listener below); add-to-cart responses flush the
+    // queue immediately. Mirrors the Magento 2 tracking.phtml contract.
+    // ---------------------------------------------------------------------
+    var cartConfig = <?php echo $this->getCartAddConfigJson(); ?>;
+    var searchUrl = (window.UdunySearch && window.UdunySearch.url) ? window.UdunySearch.url : '';
+    var queue = Promise.resolve();
+
+    function udunyFormKey() {
+        var m = document.cookie.match(/(?:^|; )form_key=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function pullEvents(params) {
+        var body = new URLSearchParams(params || {});
+        var key = udunyFormKey();
+        if (key) { body.set('form_key', key); }
+        return window.fetch(cartConfig.eventUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: body
+        }).then(function (response) {
+            if (!response.ok) { throw new Error('OpenMage event queue returned HTTP ' + response.status); }
+            return response.json();
+        });
+    }
+
+    function flushEvents(searchSession) {
+        queue = queue.then(function () {
+            return pullEvents(searchSession ? { user_session: searchSession } : {}).then(function (events) {
+                var ids = Object.keys(events || {});
+                var chain = Promise.resolve();
+                ids.forEach(function (id) {
+                    chain = chain.then(function () {
+                        var reveal = !!(events[id] && events[id].event);
+                        return window.fetch(searchUrl + '/api/store-event-cms', {
+                            method: 'POST',
+                            credentials: 'omit',
+                            redirect: 'error',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(events[id])
+                        }).then(function (response) {
+                            return response.json().then(function (data) {
+                                if (!response.ok || data.status !== 'success') {
+                                    throw new Error('Uduny rejected ' + events[id].event + ' (HTTP ' + response.status + ')');
+                                }
+                                return pullEvents({ ack: id });
+                            });
+                        }).catch(function (error) {
+                            console.warn('[Uduny] Conversion delivery failed:', error.message);
+                            if (reveal) { throw error; }
+                        });
+                    });
+                });
+                return chain;
+            });
+        }).catch(function (error) {
+            console.warn('[Uduny] Conversion queue unavailable:', error.message);
+        });
+    }
+
+    // The search widget lives in an iframe named ud-src-frame and announces its
+    // session token via postMessage once it has one.
+    window.addEventListener('message', function (event) {
+        var frame = document.getElementById('ud-src-frame');
+        if (!frame || event.source !== frame.contentWindow) {
+            return;
+        }
+        if (searchUrl !== '' && event.origin !== new URL(searchUrl, window.location.href).origin) {
+            return;
+        }
+        if (event.data && event.data.action === 'uds-search-session' && typeof event.data.user_session === 'string') {
+            flushEvents(event.data.user_session);
+        }
+    });
+
+    window.__udunyCartRequests = window.__udunyCartRequests || {};
+
+    /**
+     * Refresh the storefront cart UI in place (no page reload).
+     *
+     * The Magento 2 equivalent is customerData.reload(['cart']). OpenMage has no
+     * customer-data layer, so the header counter is updated from the cart
+     * summary returned by /uduny/cart/add.
+     *
+     * @param {Object} [summary] {qty, visible_qty, items_count, subtotal}
+     */
+    function refreshCart(summary) {
+        if (summary && typeof summary.qty !== 'undefined') {
+            var qty = parseInt(summary.qty, 10) || 0;
+
+            // Header cart counter + the `no-count` state class used by rwd.
+            var counters = document.querySelectorAll('.header-minicart span.count, .skip-cart span.count');
+            Array.prototype.forEach.call(counters, function (el) {
+                el.textContent = String(qty);
+            });
+
+            var links = document.querySelectorAll('.skip-cart');
+            Array.prototype.forEach.call(links, function (el) {
+                if (qty > 0) {
+                    el.classList.remove('no-count');
+                } else {
+                    el.classList.add('no-count');
+                }
+            });
+        }
+
+        // ponytail: use RWD's native fragment replacement so its item controls
+        // rebind; custom themes can handle the event below.
+        if (summary && typeof summary.minicart_html === 'string' && typeof window.$j === 'function') {
+            window.$j('#header-cart').html(summary.minicart_html);
+        }
+
+        try {
+            document.dispatchEvent(new CustomEvent('uduny:cart:updated', { detail: summary || null }));
+        } catch (e) {}
+    }
+
+    /**
+     * Add a product (optionally a specific variant) to the OpenMage cart.
+     *
+     * @param {number|string} productId
+     * @param {number|string} [variantId]
+     * @param {Array} [combinations]  unused on OpenMage; kept for widget parity
+     * @param {string} [userSession]
+     * @returns {Promise}
+     */
+    window.udCustomAddToCart = function (productId, variantId, combinations, userSession) {
+        var key = String(productId) + ':' + String(variantId || 0);
+        if (window.__udunyCartRequests[key]) {
+            return window.__udunyCartRequests[key];
+        }
+
+        var token = userSession;
+        if (typeof token !== 'string' || token === '') {
+            token = tracker.getToken();
+        }
+
+        var body = new FormData();
+        body.append('product_id', String(productId));
+        body.append('variant_id', String(variantId || 0));
+        body.append('qty', '1');
+        if (typeof token === 'string' && token !== '') {
+            body.append('user_session', token);
+        }
+        var fk = udunyFormKey();
+        if (fk) { body.append('form_key', fk); }
+
+        var request = window.fetch(cartConfig.cartAddUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body
+        }).then(function (response) {
+            return response.json().then(function (data) {
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || 'Could not add product to cart');
+                }
+                return data;
+            });
+        }).then(function (data) {
+            refreshCart(data);
+            flushEvents();
+            return data;
+        });
+
+        window.__udunyCartRequests[key] = request;
+        var clear = function () { delete window.__udunyCartRequests[key]; };
+        request.then(clear, clear);
+
+        return request;
+    };
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { tracker.init(cfg); });
     } else {
