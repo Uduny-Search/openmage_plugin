@@ -31,15 +31,19 @@ class UnusualDope_Uduny_Model_Observer
             $request = $observer->getEvent()->getRequest();
             $qty = (float) ($request ? ($request->getParam('qty') ?: 1) : 1);
 
-            // The search session is normally bound by /uduny/cart/add; a plain
-            // storefront add-to-cart may still carry it in the request.
             /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
             $events = Mage::getSingleton('uduny/conversionEvents');
-            if ($request) {
-                $events->bind($request->getParam('user_session'));
+
+            // Attribution is a session lookup, exactly like the WordPress
+            // plugin's addToCartWC: report the add only when this PHP session
+            // has a Uduny search session. The cart request itself carries no
+            // token, so a widget add and a shop add are the same single event
+            // and cannot both be sent.
+            if (!$events->searchSessionForCurrentSession()) {
+                return;
             }
 
-            $events->enqueue([
+            $events->send([
                 'event' => 'add_to_cart',
                 'product_id' => (int) $product->getId(),
                 'product_name' => (string) $product->getName(),
@@ -47,7 +51,7 @@ class UnusualDope_Uduny_Model_Observer
                 'price' => (float) $product->getFinalPrice(),
             ]);
 
-            $logger->debug('Add to cart queued', ['product_id' => (int) $product->getId()]);
+            $logger->debug('Add to cart sent', ['product_id' => (int) $product->getId()]);
         } catch (Exception $e) {
             $logger->error('Add to cart tracking error: ' . $e->getMessage());
         }
@@ -101,7 +105,18 @@ class UnusualDope_Uduny_Model_Observer
 
             /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
             $events = Mage::getSingleton('uduny/conversionEvents');
-            $events->enqueue([
+
+            // Same session lookup as add-to-cart, mirroring the WordPress
+            // plugin's orderProcessedWC. A purchase on a session with no Uduny
+            // search session is not a Uduny conversion.
+            if (!$events->searchSessionForCurrentSession()) {
+                $logger->debug('Purchase not attributed to Uduny (no search session)', [
+                    'order_id' => (string) $order->getIncrementId(),
+                ]);
+                return;
+            }
+
+            $events->send([
                 'event' => 'purchase',
                 'order_id' => (string) $order->getIncrementId(),
                 'total_amount' => (float) $order->getGrandTotal(),
@@ -109,7 +124,7 @@ class UnusualDope_Uduny_Model_Observer
                 'data' => $products,
             ]);
 
-            $logger->debug('Purchase queued', ['order_id' => (string) $order->getIncrementId()]);
+            $logger->debug('Purchase sent', ['order_id' => (string) $order->getIncrementId()]);
         } catch (Exception $e) {
             $logger->error('Order tracking error: ' . $e->getMessage());
         }

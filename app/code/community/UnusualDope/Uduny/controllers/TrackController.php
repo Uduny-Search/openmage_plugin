@@ -66,7 +66,8 @@ class UnusualDope_Uduny_TrackController extends Mage_Core_Controller_Front_Actio
      * Conversion event queue: POST /uduny/track/event
      *
      * Params:
-     *   user_session  optional, binds the Uduny search session
+     *   user_session  optional, stores this Uduny search session against the
+     *                 PHP session so later commerce hooks can attribute
      *   ack           optional, event id to acknowledge as delivered
      *
      * Returns the pending queue as a JSON object keyed by event id.
@@ -95,6 +96,10 @@ class UnusualDope_Uduny_TrackController extends Mage_Core_Controller_Front_Actio
             /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
             $events = Mage::getSingleton('uduny/conversionEvents');
 
+            // The storefront tracker announces the widget's Uduny search session
+            // here, which persists it against this PHP session (the WordPress
+            // plugin's udsi_store_session_id). Every later commerce hook then
+            // attributes itself by that stored mapping.
             $events->bind($this->getRequest()->getParam('user_session'));
 
             $ack = $this->getRequest()->getParam('ack');
