@@ -6,7 +6,9 @@
  *   product_id   required
  *   variant_id   required for configurable parents
  *   qty          default 1
- *   user_session optional Uduny search session token
+ *
+ * The Uduny search session is not accepted here: it is stored against the PHP
+ * session by /uduny/track/event, and the add is attributed from there.
  *
  * Mirrors UnusualDope\Uduny\Controller\Cart\Add on Magento 2.
  */
@@ -77,23 +79,22 @@ class UnusualDope_Uduny_CartController extends Mage_Core_Controller_Front_Action
                 }
             }
 
+            // Add only. Attribution is not this endpoint's job: the widget's
+            // Uduny search session is already stored against this PHP session,
+            // so the add_to_cart is reported by the observer below.
             /** @var Mage_Checkout_Model_Cart $cart */
             $cart = Mage::getSingleton('checkout/cart');
             $cart->addProduct($product, new Varien_Object($params));
             $cart->save();
 
-            /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
-            $events = Mage::getSingleton('uduny/conversionEvents');
-            $events->bind($request->getParam('user_session'));
-
-            // checkout_cart_add_product_complete fires from $cart->save(), but the
-            // search session may only be bound afterwards, so enqueue explicitly.
-            $events->enqueue([
-                'event' => 'add_to_cart',
-                'product_id' => $productId,
-                'product_name' => (string) $product->getName(),
-                'quantity' => $qty,
-                'price' => (float) $product->getFinalPrice(),
+            // OpenMage dispatches this from Mage_Checkout_CartController only,
+            // not from Model_Cart::save(); a widget add that skipped it would
+            // never be tracked. Dispatching here gives both add paths exactly
+            // one emit site, as in the WordPress plugin (woocommerce_add_to_cart).
+            Mage::dispatchEvent('checkout_cart_add_product_complete', [
+                'product' => $product,
+                'request' => $request,
+                'response' => $this->getResponse(),
             ]);
 
             $logger->debug('Add to cart', [

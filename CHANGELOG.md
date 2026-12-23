@@ -2,6 +2,21 @@
 
 All notable changes to the OpenMage Uduny module are documented here.
 
+## [1.3.3] - 2026-12-23
+
+### Fixed
+- **Add-to-cart was never delivered to Uduny.** Delivery lived only in the storefront JS, and only on the search-widget path, so a shop-side add-to-cart (a form POST followed by a redirect) queued an event that was never sent. Events are now POSTed to Uduny from PHP the moment the commerce action completes, as the WordPress integration does.
+- **A widget add-to-cart was also reported as a shop-side add.** The widget endpoint bound its search session to the PHP session, so the next storefront add on that session was attributed to Uduny as well. Attribution is now a single lookup of the `(session_id, uduny_token)` mapping row, so each add produces exactly one event.
+- Widget add-to-cart now dispatches `checkout_cart_add_product_complete` itself. OpenMage only dispatches it from `Mage_Checkout_CartController`, so adds through `/uduny/cart/add` were previously untracked.
+
+### Changed
+- The `Origin` header is sent explicitly on event delivery, as Uduny validates it against the shop's registered domain.
+- `Udsi_Session::checkSessionExistByWPSession()` behaviour is mirrored: a session that never had a Uduny search session reports nothing.
+- Storefront template `app/design/frontend/base/default/template/uduny/tracking.phtml` is back in the module (reverts "Keep storefront template outside Uduny plugin").
+
+### Removed
+- The client-side event queue and its flush-on-widget-add path; delivery is server-side only.
+
 ## [1.3.2] - 2026-12-18
 
 ### Added

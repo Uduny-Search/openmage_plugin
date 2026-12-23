@@ -12,18 +12,20 @@ if (!$this->shouldTrack()) {
 $scriptUrl = $this->getScriptUrl();
 $outputStoreContext = $this->shouldOutputStoreContext();
 ?>
-<?php if ($outputStoreContext || $scriptUrl !== ''): ?>
+<?php if ($outputStoreContext || $scriptUrl !== ""): ?>
 <script type="text/javascript">
 <?php if ($outputStoreContext): ?>
 window.UdunyStoreContext = <?php echo $this->getStoreContextJson(); ?>;
 <?php endif; ?>
-<?php if ($scriptUrl !== ''): ?>
+<?php if ($scriptUrl !== ""): ?>
 window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
 <?php endif; ?>
 </script>
 <?php endif; ?>
-<?php if ($scriptUrl !== ''): ?>
-<script type="text/javascript" src="<?php echo $this->escapeUrl($scriptUrl); ?>" defer="defer"></script>
+<?php if ($scriptUrl !== ""): ?>
+<script type="text/javascript" src="<?php echo $this->escapeUrl(
+    $scriptUrl,
+); ?>" defer="defer"></script>
 <?php endif; ?>
 
 <script type="text/javascript">
@@ -130,6 +132,7 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
     // ---------------------------------------------------------------------
     var cartConfig = <?php echo $this->getCartAddConfigJson(); ?>;
     var searchUrl = (window.UdunySearch && window.UdunySearch.url) ? window.UdunySearch.url : '';
+    console.log(searchUrl)
     var queue = Promise.resolve();
 
     function udunyFormKey() {
@@ -189,7 +192,9 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
     }
 
     // The search widget lives in an iframe named ud-src-frame and announces its
-    // session token via postMessage once it has one.
+    // session token via postMessage once it has one. Persisting it server-side
+    // (POST /uduny/track/event with user_session) is all that's needed: the
+    // commerce hooks then attribute themselves by looking up this PHP session.
     window.addEventListener('message', function (event) {
         var frame = document.getElementById('ud-src-frame');
         if (!frame || event.source !== frame.contentWindow) {
@@ -199,6 +204,7 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
             return;
         }
         if (event.data && event.data.action === 'uds-search-session' && typeof event.data.user_session === 'string') {
+            tracker.setToken(event.data.user_session);
             flushEvents(event.data.user_session);
         }
     });
@@ -248,10 +254,14 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
     /**
      * Add a product (optionally a specific variant) to the OpenMage cart.
      *
+     * Mirrors the WordPress plugin's udSearchAddToCart, which posts product
+     * data only: the Uduny search session is not sent with the cart request,
+     * it is already stored against this PHP session.
+     *
      * @param {number|string} productId
      * @param {number|string} [variantId]
      * @param {Array} [combinations]  unused on OpenMage; kept for widget parity
-     * @param {string} [userSession]
+     * @param {string} [userSession]  kept for widget parity; not sent
      * @returns {Promise}
      */
     window.udCustomAddToCart = function (productId, variantId, combinations, userSession) {
@@ -260,18 +270,16 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
             return window.__udunyCartRequests[key];
         }
 
-        var token = userSession;
-        if (typeof token !== 'string' || token === '') {
-            token = tracker.getToken();
+        // The widget may hand us its token; persist it so the commerce hooks
+        // can attribute this add without it riding on the cart request.
+        if (typeof userSession === 'string' && userSession !== '') {
+            try { window.sessionStorage.setItem(STORAGE_KEY, userSession); } catch (e) {}
         }
 
         var body = new FormData();
         body.append('product_id', String(productId));
         body.append('variant_id', String(variantId || 0));
         body.append('qty', '1');
-        if (typeof token === 'string' && token !== '') {
-            body.append('user_session', token);
-        }
         var fk = udunyFormKey();
         if (fk) { body.append('form_key', fk); }
 
@@ -299,6 +307,9 @@ window.UdunySearch = <?php echo $this->getSearchConfigJson(); ?>;
 
         return request;
     };
+
+    // Uduny's integration script prefers document.udCustomAddToCart.
+    document.udCustomAddToCart = window.udCustomAddToCart;
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { tracker.init(cfg); });
