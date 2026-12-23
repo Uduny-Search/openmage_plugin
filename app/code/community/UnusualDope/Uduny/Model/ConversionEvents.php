@@ -1,10 +1,10 @@
 <?php
 /**
- * Conversion event queue (OpenMage)
+ * Conversion events (OpenMage)
  *
- * Owns the session-scoped queue of add_to_cart / purchase events that the
- * storefront tracker pulls and delivers to Uduny. Mirrors the Magento 2
- * UnusualDope\Uduny\Model\ConversionEvents contract.
+ * Sends add_to_cart / purchase events straight to Uduny from the observers,
+ * without any queue. Mirrors the Magento 2 UnusualDope\Uduny\Model\ConversionEvents
+ * contract.
  *
  * Attribution follows the WordPress ud-search-integration plugin: the Uduny
  * search session issued by the widget is persisted against the PHP session id
@@ -16,8 +16,6 @@
 
 class UnusualDope_Uduny_Model_ConversionEvents
 {
-    const SESSION_KEY_EVENTS = 'uduny_conversion_events';
-
     /**
      * Accepted Uduny token shapes.
      *
@@ -229,28 +227,5 @@ class UnusualDope_Uduny_Model_ConversionEvents
         }
 
         return '';
-    }
-
-    /**
-     * @return array<string, array>
-     */
-    public function pending(): array
-    {
-        $events = $this->getSession()->getData(self::SESSION_KEY_EVENTS);
-
-        return is_array($events) ? $events : [];
-    }
-
-    /**
-     * @param string $id
-     * @return void
-     */
-    public function acknowledge(string $id): void
-    {
-        $events = $this->pending();
-        if (isset($events[$id])) {
-            unset($events[$id]);
-            $this->getSession()->setData(self::SESSION_KEY_EVENTS, $events);
-        }
     }
 }

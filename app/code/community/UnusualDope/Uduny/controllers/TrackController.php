@@ -63,15 +63,15 @@ class UnusualDope_Uduny_TrackController extends Mage_Core_Controller_Front_Actio
     }
 
     /**
-     * Conversion event queue: POST /uduny/track/event
+     * Register the storefront's Uduny search session: POST /uduny/track/event
      *
      * Params:
-     *   user_session  optional, stores this Uduny search session against the
-     *                 PHP session so later commerce hooks can attribute
-     *   ack           optional, event id to acknowledge as delivered
+     *   user_session  the Uduny search session issued by the widget
      *
-     * Returns the pending queue as a JSON object keyed by event id.
-     * Mirrors UnusualDope\Uduny\Controller\Track\Event on Magento 2.
+     * Stores the token against the PHP session so the add-to-cart and purchase
+     * observers can attribute themselves to Uduny. Events themselves are sent
+     * straight to Uduny from those observers; this endpoint only registers the
+     * session (the WordPress plugin's udsi_store_session_id).
      *
      * @return void
      */
@@ -95,22 +95,15 @@ class UnusualDope_Uduny_TrackController extends Mage_Core_Controller_Front_Actio
 
             /** @var UnusualDope_Uduny_Model_ConversionEvents $events */
             $events = Mage::getSingleton('uduny/conversionEvents');
-
-            // The storefront tracker announces the widget's Uduny search session
-            // here, which persists it against this PHP session (the WordPress
-            // plugin's udsi_store_session_id). Every later commerce hook then
-            // attributes itself by that stored mapping.
             $events->bind($this->getRequest()->getParam('user_session'));
 
-            $ack = $this->getRequest()->getParam('ack');
-            if (is_string($ack) && $ack !== '') {
-                $events->acknowledge($ack);
-            }
-
             $this->getResponse()->setHeader('Cache-Control', 'no-store', true);
-            $this->sendJson((object) $events->pending());
+            $this->sendJson([
+                'success' => true,
+                'attributed' => (bool) $events->searchSessionForCurrentSession(),
+            ]);
         } catch (Exception $e) {
-            $logger->error('Event queue error: ' . $e->getMessage());
+            $logger->error('Session registration error: ' . $e->getMessage(), []);
             $this->sendJson(['error' => 'Internal error'], 500);
         }
     }
