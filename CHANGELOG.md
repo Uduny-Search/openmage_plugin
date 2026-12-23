@@ -15,7 +15,7 @@ All notable changes to the OpenMage Uduny module are documented here.
 - Storefront template `app/design/frontend/base/default/template/uduny/tracking.phtml` is back in the module (reverts "Keep storefront template outside Uduny plugin").
 
 ### Removed
-- The client-side event queue and its flush-on-widget-add path; delivery is server-side only.
+- The client-side event queue in full: the `/uduny/track/event` pull/`ack` protocol, `enqueue()`/`pending()`/`acknowledge()` and the JS `flushEvents`/`pullEvents`. `/uduny/track/event` now only registers the widget's search session, and each event is POSTed to Uduny once, immediately, with no stored state in between.
 
 ## [1.3.2] - 2026-12-18
 

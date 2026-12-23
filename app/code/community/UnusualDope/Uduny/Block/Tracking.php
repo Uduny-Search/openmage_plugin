@@ -149,7 +149,7 @@ class UnusualDope_Uduny_Block_Tracking extends Mage_Core_Block_Template
     }
 
     /**
-     * Cart add + event queue endpoints for the storefront widget.
+     * Cart add + session registration endpoints for the storefront widget.
      *
      * @return string
      */
